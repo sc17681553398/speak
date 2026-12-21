@@ -347,3 +347,8 @@ box.innerHTML=h+'<div class="mut" style="margin-top:6px">点任何一个词可�
 box.querySelectorAll(".w").forEach(function(el){el.onclick=function(){say(el.textContent,.8)}})};
 })();
 </script>
+<script>
+(function(){try{var P=JSON.parse(localStorage.getItem("profiles")||"{}"),c=JSON.parse(localStorage.getItem("cur")||"null");
+if(!c||!P[c]){P["我"]={pin:"",created:Date.now(),level:"白银",score:5,miss:[]};localStorage.setItem("profiles",JSON.stringify(P));localStorage.setItem("cur",JSON.stringify("我"));location.reload();return}
+if(P[c].pin||!P[c].level){P[c].pin="";if(!P[c].level){P[c].level="白银";P[c].score=5;P[c].miss=[];P[c].created=Date.now()}localStorage.setItem("profiles",JSON.stringify(P));location.reload()}}catch(e){}})();
+</script>
