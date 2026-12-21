@@ -157,3 +157,85 @@ else if(best){renderSR(best,ref,conf,res)}
 else{res.innerHTML='<span class="err">没听到声音。点 🎙 后马上说，说完停一下。</span>'}};
 try{r.start();btn.textContent="⏹ 说完了";btn.classList.add("rec");res.textContent="正在听…说完停一下，或再点一次结束"}catch(e){res.textContent="启动失败，再点一次。"}};
 </script>
+<style>
+body{max-width:620px;margin:0 auto}
+h1{font-size:22px}.card{box-shadow:0 1px 2px rgba(0,0,0,.06)}.en{line-height:1.35}
+button{min-height:44px}.w{cursor:pointer}
+.ob{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+.ob .in{max-width:560px;margin:0 auto}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;background:var(--card);color:var(--fg);border:2px solid var(--bd)}
+.pb{height:6px;background:var(--bd);border-radius:3px;overflow:hidden}.pb i{display:block;height:100%;background:var(--ac)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--ac);color:#fff;font-size:13px;font-weight:600}
+</style>
+<script>
+(function(){
+var Q=[["Yesterday I ___ to the grocery store.",["go","went","gone","going"],1],["My coworker ___ like spicy food.",["don't","doesn't","not","isn't"],1],["I didn't ___ your email until this morning.",["see","saw","seen","seeing"],0],["If I had more time, I ___ help you.",["will","could","can","am"],1],["We ___ lunch when the manager called.",["have","had","were having","has"],2],["I ran ___ an old friend yesterday.",["into","at","in","on"],0],["Could you ___ me the report by Friday?",["sending","sent","send","to send"],2],["He has lived here ___ 2020.",["for","since","from","in"],1],["If I ___ you, I would apologize.",["am","was","were","be"],2],["I'm looking forward ___ meeting you.",["to","for","at","in"],0]];
+var LV=[["青铜",0],["白银",4],["黄金",7],["铂金",9]];
+var ROUTE={"青铜":["第 1 周：先开口。现在时和过去时，每天 10 个常用句","第 2 周：doesn't / didn't 否定句，跟读加复述","第 3 周：日常办事和打电话的开场句","第 4 周：用 3 句话讲完一件昨天的事"],"白银":["第 1 周：过去时和第三人称 doesn't，本周重点","第 2 周：could / would 礼貌请求和假设句","第 3 周：工作邮件、会议、投资新闻表达","第 4 周：压力场景，连续说 1 分钟不卡"],"黄金":["第 1 周：连读和弱读，句子说得更连贯","第 2 周：用 if / wish 讲假设和建议","第 3 周：会议发言和电话沟通","第 4 周：面试和投诉场景，抓重点说清楚"],"铂金":["第 1 周：重音和语调，让句子有节奏","第 2 周：地道短语和委婉表达","第 3 周：2 分钟即兴表达","第 4 周：模拟面试和谈判"]};
+function lvOf(s){var r="青铜";LV.forEach(function(x){if(s>=x[1])r=x[0]});return r}
+function profs(){return ls("profiles")||{}}
+function hash(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode("speak:"+s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+function sess(n){try{n===undefined?sessionStorage.removeItem("auth"):sessionStorage.setItem("auth",n)}catch(e){}}
+function authed(n){try{return sessionStorage.getItem("auth")===n}catch(e){return false}}
+var ov=document.createElement("div");ov.className="ob hide";document.body.appendChild(ov);
+function show(h){ov.innerHTML='<div class="in">'+h+'</div>';ov.classList.remove("hide");ov.scrollTop=0}
+function closeOv(){ov.classList.add("hide");renderHome()}
+function welcome(){var P=profs(),names=Object.keys(P),h='<h1>口语教练</h1><p class="mut">先测一下你现在的英语水平，再给你定一条路线。</p>';
+if(names.length){h+='<div class="card"><b>已有账号</b>';names.forEach(function(n){h+='<button class="opt" data-login="'+esc(n)+'">'+esc(n)+' · '+esc(P[n].level||"未测试")+'</button>'});h+='</div>'}
+h+='<div class="card"><b>新建账号</b><div style="height:8px"></div><input id="obn" placeholder="名字" autocomplete="off"><div style="height:8px"></div><input id="obp" type="password" placeholder="密码（可以不填）" autocomplete="off"><div class="row"><button id="obgo">开始水平测试</button></div><p class="mut">账号和密码只保存在这台手机的浏览器里，换手机不会同步。</p><p id="obe" class="err"></p></div>';
+show(h);
+ov.querySelectorAll("[data-login]").forEach(function(b){b.onclick=function(){login(b.dataset.login)}});
+$("obgo").onclick=async function(){var n=$("obn").value.trim(),p=$("obp").value;if(!n){$("obe").textContent="请填名字。";return}var P=profs();if(P[n]){$("obe").textContent="这个名字已经有了，请从上面登录。";return}P[n]={pin:p?await hash(p):"",created:Date.now()};ls("profiles",P);ls("cur",n);sess(n);startTest()}}
+function login(n){var P=profs(),p=P[n];if(!p)return welcome();
+var done=function(){ls("cur",n);sess(n);p.level?closeOv():startTest()};
+if(!p.pin)return done();
+show('<h1>'+esc(n)+'</h1><div class="card"><input id="lp" type="password" placeholder="密码" autocomplete="off"><div class="row"><button id="lg">登录</button><button class="sec" id="lb">返回</button></div><p id="le" class="err"></p></div>');
+$("lb").onclick=welcome;$("lg").onclick=async function(){if(await hash($("lp").value)===p.pin)done();else $("le").textContent="密码不对。"}}
+function startTest(){var i=0,sc=0,miss=[];
+function q(){if(i>=Q.length)return fin();var x=Q[i];
+var h='<div class="pb"><i style="width:'+(i/Q.length*100)+'%"></i></div><p class="mut">水平测试 '+(i+1)+' / '+Q.length+'</p><div class="en">'+esc(x[0])+'</div>';
+x[1].forEach(function(o,k){h+='<button class="opt" data-k="'+k+'">'+esc(o)+'</button>'});h+='<button class="sec" id="sk">不确定，跳过</button>';show(h);
+ov.querySelectorAll("[data-k]").forEach(function(b){b.onclick=function(){if(+b.dataset.k===x[2])sc++;else miss.push(x[0].replace("___",x[1][x[2]]));i++;q()}});
+$("sk").onclick=function(){miss.push(x[0].replace("___",x[1][x[2]]));i++;q()}}
+function fin(){var P=profs(),n=ls("cur");P[n].score=sc;P[n].level=lvOf(sc);P[n].miss=miss;P[n].created=Date.now();ls("profiles",P);result(n)}
+q()}
+function result(n){var p=profs()[n],rt=ROUTE[p.level],h='<h1>你的水平：<span class="badge">'+esc(p.level)+'</span></h1><p class="mut">测试 '+p.score+' / '+Q.length+' 题答对</p><div class="card"><b>你的 4 周路线</b>';
+rt.forEach(function(r){h+='<p style="margin:8px 0">'+esc(r)+'</p>'});h+='</div>';
+if(p.miss.length){h+='<div class="card"><b>要补的句子</b>';p.miss.forEach(function(m){h+='<p style="margin:8px 0">'+esc(m)+'</p>'});h+='</div>'}
+h+='<button id="go">开始练习</button>';show(h);$("go").onclick=closeOv}
+function renderHome(){var n=ls("cur"),p=profs()[n];if(!p||!p.level)return;var wk=Math.min(3,Math.floor((Date.now()-p.created)/6048e5)),rt=ROUTE[p.level]||[],el=$("me");
+if(!el){el=document.createElement("div");el.id="me";el.className="card";$("p1").insertBefore(el,$("p1").firstChild)}
+el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>'+esc(n)+'</b> <span class="badge">'+esc(p.level)+'</span></div><button class="sec" id="swi" style="min-height:36px;padding:6px 12px">切换账号</button></div><p style="margin:10px 0 4px"><b>本周目标</b></p><div>'+esc(rt[wk]||"")+'</div><p class="mut" style="margin-top:8px">每句：先点“听”，再点录音，目标是整句变绿。点任何一个词可以单独听标准音。</p><button class="sec" id="rt" style="margin-top:6px">重新测试水平</button>';
+$("swi").onclick=welcome;$("rt").onclick=startTest}
+/* better voice */
+function pv(){try{var v=speechSynthesis.getVoices().filter(function(x){return/^en[-_]US/i.test(x.lang)}),pr=[/premium/i,/enhanced/i,/siri/i,/ava|samantha|allison|nicky|zoe/i];for(var i=0;i<pr.length;i++){var f=v.filter(function(x){return pr[i].test(x.name)})[0];if(f)return f}return v[0]||null}catch(e){return null}}
+say=function(t,rate){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang="en-US";var v=pv();if(v)u.voice=v;u.rate=rate||.9;speechSynthesis.speak(u)}catch(e){}};
+/* finer scoring */
+renderSR=function(heard,ref,conf,box,alts){var R=nrm(ref),H=nrm(heard),al=align(R,H),alt={};(alts||[]).forEach(function(a){nrm(a).forEach(function(w){alt[w]=1})});
+var ok=0,near=0,h0='',red=[],yel=[];
+al.forEach(function(x){var c;if(x.ok){ok++;c="g"}else if(alt[x.r]){near++;c="y";yel.push(x)}else{c="r";red.push(x)}h0+='<span class="w '+c+'">'+esc(x.r)+'</span>'});
+var sc=Math.max(1,Math.round(10*(ok+near*.5)/R.length));
+var h='<div class="score">'+sc+' / 10</div><div class="mut">清楚 '+ok+' · 差一点 '+near+' · 没说准 '+red.length+' （共 '+R.length+' 词）'+(conf>0?' · 识别把握 '+Math.round(conf*100)+'%':'')+'</div><div style="margin:8px 0">'+h0+'</div><div class="mut">机器听到的：'+esc(heard)+'</div>';
+var bad=red.concat(yel);
+if(bad.length){h+='<div style="margin-top:8px"><b>最该练的词（点词可听标准音）：</b></div>';bad.slice(0,3).forEach(function(b){var tip="";if(/ed$/.test(b.r)&&b.h&&b.r.indexOf(b.h)===0)tip="，词尾 -ed 没发出来，要读 /t/ 或 /d/";h+='<div>• <b>'+esc(b.r)+'</b> '+(b.h?'被听成 “'+esc(b.h)+'”':'漏掉了')+tip+'</div>'});addNotes(bad.map(function(b){return{w:b.r,s:0}}))}
+else h+='<div style="margin-top:8px">每个词都清楚。再来一遍，试着更快更连贯。</div>';
+box.innerHTML=h+'<div class="mut" style="margin-top:6px">这是语音识别对比：能查出读错、漏读和词尾，查不出口音和重音。</div>';
+box.querySelectorAll(".w").forEach(function(el){el.onclick=function(){say(el.textContent,.8)}})};
+srRun=function(card,ref,btn){var res=card.querySelector(".res"),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){res.innerHTML='<span class="err">这个浏览器不支持语音识别。请用 iPhone 的 Safari 打开。</span>';return}
+if(cur&&cur.sr){try{cur.sr.stop()}catch(e){}return}
+try{speechSynthesis.cancel()}catch(e){}
+var r=new SR();r.lang="en-US";r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
+var best="",conf=0,alts=[],fatal=null,me={sr:r};cur=me;
+r.onresult=function(e){var t="",c=0;alts=[];for(var i=0;i<e.results.length;i++){t+=e.results[i][0].transcript+" ";c=e.results[i][0].confidence;for(var j=0;j<e.results[i].length;j++)alts.push(e.results[i][j].transcript)}best=t.trim();conf=c;res.textContent="听到："+best};
+r.onerror=function(e){if(e.error==="aborted"||e.error==="no-speech")return;fatal=e.error};
+r.onend=function(){btn.textContent="🎙 录音";btn.classList.remove("rec");if(cur===me)cur=null;
+if(fatal){res.innerHTML='<span class="err">'+(fatal==="not-allowed"||fatal==="service-not-allowed"?'没有权限：请在 设置 → Safari → 麦克风 允许，并在 设置 → 通用 → 键盘 打开“启用听写”。':'出错：'+esc(fatal))+'</span>'}
+else if(best){renderSR(best,ref,conf,res,alts)}
+else{res.innerHTML='<span class="err">没听到声音。点 🎙 后马上说，说完停一下。</span>'}};
+try{r.start();btn.textContent="⏹ 说完了";btn.classList.add("rec");res.textContent="正在听…说完停一下，或再点一次结束"}catch(e){res.textContent="启动失败，再点一次。"}};
+try{document.querySelector("h1 .mut").textContent="v3 · 账号 + 路线"}catch(e){}
+var n0=ls("cur"),P0=profs();
+if(n0&&P0[n0]){if(!P0[n0].pin||authed(n0)){P0[n0].level?renderHome():startTest()}else login(n0)}else welcome();
+})();
+</script>
