@@ -239,3 +239,23 @@ var n0=ls("cur"),P0=profs();
 if(n0&&P0[n0]){if(!P0[n0].pin||authed(n0)){P0[n0].level?renderHome():startTest()}else login(n0)}else welcome();
 })();
 </script>
+<script>
+(function(){var SRI=null;
+function reset(b){b.textContent="🎙 录音";b.classList.remove("rec")}
+srRun=function(card,ref,btn){var res=card.querySelector(".res"),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){res.innerHTML='<span class="err">这个浏览器不支持语音识别。请用 iPhone 的 Safari 打开。</span>';return}
+if(cur&&cur.sr){var old=cur;try{SRI.stop()}catch(e){}
+setTimeout(function(){if(cur===old){try{SRI.abort()}catch(e){}cur=null;reset(old.btn);if(!old.got)old.res.innerHTML='<span class="err">没收到结果，再点一次 🎙 重说。</span>'}},1500);return}
+try{speechSynthesis.cancel()}catch(e){}
+if(!SRI){SRI=new SR();SRI.lang="en-US";SRI.interimResults=true;SRI.maxAlternatives=3;SRI.continuous=false}
+var r=SRI,best="",conf=0,alts=[],fatal=null,live=false,wd,me={sr:r,btn:btn,res:res,got:false};
+r.onresult=function(e){var t="",c=0;alts=[];for(var i=0;i<e.results.length;i++){t+=e.results[i][0].transcript+" ";c=e.results[i][0].confidence;for(var j=0;j<e.results[i].length;j++)alts.push(e.results[i][j].transcript)}best=t.trim();conf=c;me.got=true;res.textContent="听到："+best};
+r.onerror=function(e){if(e.error==="aborted"||e.error==="no-speech")return;fatal=e.error};
+r.onend=function(){if(!live)return;live=false;clearTimeout(wd);reset(btn);if(cur===me)cur=null;
+if(fatal){res.innerHTML='<span class="err">'+(fatal==="not-allowed"||fatal==="service-not-allowed"?'没有权限：请在 设置 → Safari → 麦克风 允许，并在 设置 → 通用 → 键盘 打开“启用听写”。':'出错：'+esc(fatal))+'</span>'}
+else if(best){renderSR(best,ref,conf,res,alts)}
+else{res.innerHTML='<span class="err">没听到声音。点 🎙 后马上说，说完停一下。</span>'}};
+function ui(){live=true;cur=me;btn.textContent="⏹ 说完了";btn.classList.add("rec");res.textContent="正在听…说完停一下，或再点一次结束";wd=setTimeout(function(){if(cur===me){try{r.stop()}catch(e){}}},12000)}
+try{r.start();ui()}catch(e){try{r.abort()}catch(x){}setTimeout(function(){try{r.start();ui()}catch(y){cur=null;res.textContent="启动失败，再点一次。"}},400)}};
+})();
+</script>
