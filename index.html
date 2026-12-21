@@ -259,3 +259,49 @@ function ui(){live=true;cur=me;btn.textContent="⏹ 说完了";btn.classList.add
 try{r.start();ui()}catch(e){try{r.abort()}catch(x){}setTimeout(function(){try{r.start();ui()}catch(y){cur=null;res.textContent="启动失败，再点一次。"}},400)}};
 })();
 </script>
+<script>
+(function(){
+var px=document.createElement("div");px.id="px";px.className="hide";$("p3").parentNode.insertBefore(px,$("p3").nextSibling);
+var tb=document.querySelector(".tabs"),names={t4:["听力",lis],t5:["阅读",rea],t6:["写作",wri]};
+Object.keys(names).forEach(function(id){var b=document.createElement("button");b.id=id;b.className="sec";b.textContent=names[id][0];tb.appendChild(b);b.onclick=function(){["p1","p2","p3"].forEach(function(k){$(k).classList.add("hide")});["t1","t2","t3","t4","t5","t6"].forEach(function(k){$(k).classList.add("sec")});b.classList.remove("sec");px.classList.remove("hide");names[id][1]()}});
+tb.style.flexWrap="wrap";tb.querySelectorAll("button").forEach(function(b){b.style.minWidth="30%"});
+var oldTab=tab;tab=function(n){px.classList.add("hide");["t4","t5","t6"].forEach(function(k){$(k).classList.add("sec")});oldTab(n)};
+function sents(){var d=DAYS[$("day").value||0];return d.sents}
+/* listening: dictation */
+function lis(){var S=sents(),h='<div class="card"><b>听力：听写</b><p class="mut">先点“盲听”，不看原句，把听到的打出来，再检查。可以重复听，也可以慢速。</p></div>';
+S.forEach(function(s,i){h+='<div class="card" data-i="'+i+'"><div class="row"><button class="sec" data-a="n">盲听</button><button class="sec" data-a="s">慢速</button></div><input placeholder="听到什么就写什么" autocomplete="off" autocapitalize="off" style="margin-top:8px"><div class="row"><button data-a="c">检查</button><button class="sec" data-a="r">看答案</button></div><div class="res" style="margin-top:8px"></div></div>'});
+px.innerHTML=h;
+px.querySelectorAll(".card[data-i]").forEach(function(c){var s=S[c.dataset.i],res=c.querySelector(".res");
+c.querySelector("[data-a=n]").onclick=function(){say(s.en,.9)};c.querySelector("[data-a=s]").onclick=function(){say(s.en,.65)};
+c.querySelector("[data-a=r]").onclick=function(){res.innerHTML='<b>'+esc(s.en)+'</b><div class="zh">'+esc(s.zh)+'</div>'};
+c.querySelector("[data-a=c]").onclick=function(){var R=nrm(s.en),H=nrm(c.querySelector("input").value),al=align(R,H),ok=al.filter(function(x){return x.ok}).length,o='';
+al.forEach(function(x){o+='<span class="w '+(x.ok?'g':'r')+'">'+esc(x.r)+'</span>'});
+var miss=al.filter(function(x){return!x.ok});
+res.innerHTML='<div class="score" style="font-size:28px">'+Math.max(1,Math.round(10*ok/R.length))+' / 10</div><div>'+o+'</div>'+(miss.length?'<div class="mut" style="margin-top:6px">漏听或听错：'+miss.slice(0,4).map(function(x){return esc(x.r)+(x.h?'（你写了 '+esc(x.h)+'）':'')}).join('，')+'</div>':'<div style="margin-top:6px">全对。</div>');
+if(miss.length)addNotes(miss.map(function(x){return{w:x.r,s:0}}))}})}
+/* reading */
+var RD=[{t:"Email from a manager",p:"Hi team, I'm writing to follow up on yesterday's meeting. We decided to move the launch to next Friday because the testing wasn't finished. Could you please send me your updates by Wednesday? If you have any questions, let me know. Thanks, Sam",q:[["Why was the launch moved?",["The manager was away","The testing wasn't finished","The team asked for it"],1],["When are the updates due?",["Wednesday","Next Friday","Yesterday"],0],["What is the email mainly for?",["Following up on a meeting","Inviting people to lunch","Saying goodbye"],0]]},
+{t:"A phone message",p:"Hello, this is Dr. Lee's office. You called yesterday about moving your appointment. We don't have any openings on Monday, but we could see you on Tuesday at 3 p.m. If that doesn't work, please call us back before noon tomorrow.",q:[["Why is the office calling?",["To cancel the visit","To answer a request to move an appointment","To ask for payment"],1],["What time is offered?",["Monday morning","Tuesday at 3 p.m.","Tomorrow at noon"],1],["When should you call back if it doesn't work?",["Before noon tomorrow","Next week","Tonight"],0]]},
+{t:"A receipt problem",p:"I bought a jacket last week, but it doesn't fit. When I checked my receipt, I saw that I was charged twice. I called customer service yesterday, and they said they could refund one charge within five days.",q:[["What is the problem?",["The jacket is the wrong color","He was charged twice","The shop was closed"],1],["What did customer service say?",["They could refund one charge","They would send a new jacket","They could not help"],0],["How long will the refund take?",["One day","Five days","One month"],1]]}];
+function rea(){var h='<div class="card"><b>阅读：短文理解</b><p class="mut">先读，再做题。不认识的词先猜，不要查。</p></div>';
+RD.forEach(function(r,i){h+='<div class="card" data-r="'+i+'"><b>'+esc(r.t)+'</b><p>'+esc(r.p)+'</p><div class="row"><button class="sec" data-a="l">听这段</button></div>';
+r.q.forEach(function(q,j){h+='<div style="margin-top:10px"><div>'+esc(q[0])+'</div>';q[1].forEach(function(o,k){h+='<button class="opt" data-q="'+j+'" data-k="'+k+'">'+esc(o)+'</button>'});h+='</div>'});h+='</div>'});
+px.innerHTML=h;
+px.querySelectorAll("[data-r]").forEach(function(c){var r=RD[c.dataset.r];c.querySelector("[data-a=l]").onclick=function(){say(r.p,.9)};
+c.querySelectorAll("[data-q]").forEach(function(b){b.onclick=function(){var q=r.q[+b.dataset.q],good=+b.dataset.k===q[2];b.style.borderColor=good?"var(--g)":"var(--r)";b.textContent=(good?"✓ ":"✗ ")+b.textContent;if(!good)b.insertAdjacentHTML("afterend",'<div class="mut">正确答案：'+esc(q[1][q[2]])+'</div>')}})})}
+/* writing: rule checks on known weak points */
+var WP=["Write 3 sentences about what you did yesterday.","Write 3 sentences about something your coworker or friend does not do or does not know.","Write 3 sentences with: If I had more time, I could ...","Write a short email asking someone to send you a report by Friday."];
+var RULES=[[/\b(yesterday|last (week|night|month|year|weekend)|ago)\b[^.!?]*\b(I|we|they) (go|send|call|see|have|do|get|buy|make|take|eat|meet|write|say|think|know|want|need|find|give)\b|\b(I|we|they) (go|send|call|see|have|do|get|buy|make|take|eat|meet|write|say|think|know|want|need|find|give)\b[^.!?]*\b(yesterday|last (week|night|month|year|weekend)|ago)\b/i,"时间是过去（yesterday / last week / ago），动词要用过去式，例如 go → went，send → sent。"],
+[/\b(he|she|it|my \w+|the \w+) don't\b/i,"第三人称单数否定要用 doesn't，不是 don't。"],
+[/\bdidn't (went|saw|got|had|did|sent|called|bought|made|took|ate|met|wrote|said|thought|knew|wanted|needed|found|gave|\w+ed)\b/i,"didn't 后面动词要用原形，例如 didn't go，不是 didn't went。"],
+[/\b(he|she|it) (go|have|do|want|need|know|like|work|live|speak|think)\b/i,"第三人称单数现在时，动词要加 s：he works，she has，it goes。"],
+[/\bif I (will|would|can)\b/i,"if 句里不用 will / would / can，用过去式：If I had more time, ..."],
+[/\bif I had\b[^.!?]*\b(I|we) (will|can)\b/i,"if + 过去式 的主句要用 could / would：If I had more time, I could ..."]];
+function wri(){var h='<div class="card"><b>写作：检查你的常见错误</b><p class="mut">我用规则检查你最容易错的几类语法：过去式、doesn\'t、didn\'t、第三人称 s、假设句。它不是全面批改，不会评价内容好不好。</p></div>';
+WP.forEach(function(p,i){h+='<div class="card" data-w="'+i+'"><div class="en" style="font-size:17px">'+esc(p)+'</div><textarea rows="4" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit" placeholder="在这里写英文"></textarea><div class="row"><button data-a="c">检查</button></div><div class="res" style="margin-top:8px"></div></div>'});
+px.innerHTML=h;
+px.querySelectorAll("[data-w]").forEach(function(c){c.querySelector("[data-a=c]").onclick=function(){var t=c.querySelector("textarea").value.trim(),res=c.querySelector(".res");if(t.split(/\s+/).filter(Boolean).length<8){res.innerHTML='<span class="err">至少写 8 个词再检查。</span>';return}
+var f=[];RULES.forEach(function(r){var m=t.match(r[0]);if(m)f.push('<p style="margin:6px 0">• 你写了 “'+esc(m[0])+'”。'+esc(r[1])+'</p>')});
+res.innerHTML=f.length?'<b>发现 '+f.length+' 类问题</b>'+f.join(""):'<b>没发现这几类常见错误。</b><div class="mut">这只说明你的弱点语法没出错，不代表整篇没有别的错误。</div>'}})}
+})();
+</script>
