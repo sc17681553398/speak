@@ -305,3 +305,45 @@ var f=[];RULES.forEach(function(r){var m=t.match(r[0]);if(m)f.push('<p style="ma
 res.innerHTML=f.length?'<b>发现 '+f.length+' 类问题</b>'+f.join(""):'<b>没发现这几类常见错误。</b><div class="mut">这只说明你的弱点语法没出错，不代表整篇没有别的错误。</div>'}})}
 })();
 </script>
+<script>
+(function(){
+var FW="the a an to of and but that for in on at with my her his your i we you he she it is was be could would can so if than as from by me us them had have has did do not".split(" ");
+var PH={"θ":"th /θ/：舌尖轻放上下牙之间，吹气，不要读成 s 或 f","ð":"th /ð/：舌尖在牙间并震动声带，不要读成 d 或 z","r":"r：舌尖卷起但不碰上颚，嘴唇微圆，不要读成 l 或 w","l":"l：舌尖顶上牙龈，词尾的 l 也要抬舌","v":"v：上牙轻咬下唇并震动，不要读成 w","w":"w：嘴唇圆起再放开，不要读成 v","æ":"æ：嘴张大，像 cat 里的音，不要读成 e","ɪ":"ɪ：短而放松，不要拉长成 i:","ŋ":"ŋ：后舌抬起，词尾不要加 g，也不要读成 n","t":"t：词尾的 t 要发出来，尤其过去式 -ed","d":"d：词尾的 d 要发出来，尤其过去式 -ed","z":"z：要震动声带，不要读成 s","ʃ":"sh：嘴唇收圆，不要读成 s","ə":"ə：弱读音，放松短促，不要读成清晰的元音"};
+var SILENT="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==";
+var AU=new Audio(),cache={},oldSay=say;
+function xml(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+say=function(t,rate){if(!useAzure())return oldSay(t,rate);
+try{AU.src=SILENT;AU.play().catch(function(){})}catch(e){}
+var pct=rate<=.7?"-30%":rate<=.85?"-15%":"-5%",k=t+"|"+pct;
+var go=function(u){try{AU.src=u;AU.play().catch(function(){})}catch(e){}};
+if(cache[k])return go(cache[k]);
+var body="<speak version='1.0' xml:lang='en-US'><voice name='en-US-AvaNeural'><prosody rate='"+pct+"'>"+xml(t)+"</prosody></voice></speak>";
+fetch("https://"+ls("region").trim()+".tts.speech.microsoft.com/cognitiveservices/v1",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":ls("key").trim(),"Content-Type":"application/ssml+xml","X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3"},body:body}).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){cache[k]=URL.createObjectURL(b);go(cache[k])}).catch(function(){oldSay(t,rate)})};
+assess=async function(wav,ref){var key=ls("key"),reg=ls("region");if(!key||!reg)throw new Error("先去“设置”填 Azure 密钥和区域。");
+var pa=btoa(JSON.stringify({ReferenceText:ref,GradingSystem:"HundredMark",Granularity:"Phoneme",Dimension:"Comprehensive",EnableMiscue:true,EnableProsodyAssessment:true,PhonemeAlphabet:"IPA",NBestPhonemeCount:5}));
+var r=await fetch("https://"+reg.trim()+".stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":key.trim(),"Content-Type":"audio/wav; codecs=audio/pcm; samplerate=16000","Accept":"application/json","Pronunciation-Assessment":pa},body:wav});
+if(r.status==401||r.status==403)throw new Error("密钥或区域不对（"+r.status+"）。");if(!r.ok)throw new Error("服务出错 "+r.status);
+var j=await r.json();if(j.RecognitionStatus!=="Success")throw new Error("没听清（"+j.RecognitionStatus+"）。靠近一点再说一次。");return j.NBest[0]};
+function links(ref){var w=nrm(ref),o=[];for(var i=0;i<w.length-1;i++){var a=w[i],b=w[i+1];if(/[bcdfghjklmnpqrstvwxz]$/.test(a)&&/^[aeiou]/.test(b))o.push(a+" "+b);else if(/[td]$/.test(a)&&/^y/.test(b))o.push(a+" "+b+"（t/d + y 会变成 ch / j 的音）")}return o.slice(0,3)}
+render=function(nb,box,ref){var P=nb.PronunciationAssessment||{},sc=Math.max(1,Math.round((P.PronScore||0)/10)),W=nb.Words||[];
+var h='<div class="score">'+sc+' / 10</div><div class="mut">发音准确 '+Math.round(P.AccuracyScore)+' · 流利 '+Math.round(P.FluencyScore)+' · 完整 '+Math.round(P.CompletenessScore)+(P.ProsodyScore!=null?' · 重音语调 '+Math.round(P.ProsodyScore):'')+'</div><div style="margin:8px 0">';
+var probs=[],brk=[],mono=false,fn=[],ct=[],longFn=[];
+W.forEach(function(w){var a=w.PronunciationAssessment||{},s=a.AccuracyScore,e=a.ErrorType,c=e==="Omission"?"r":e==="Insertion"?"y":(s>=80?"g":s>=60?"y":"r");h+='<span class="w '+c+'">'+esc(w.Word)+'</span>';
+var fb=(a.Feedback&&a.Feedback.Prosody)||{};if(fb.Break&&fb.Break.ErrorTypes){fb.Break.ErrorTypes.forEach(function(t){if(t==="UnexpectedBreak"||t==="MissingBreak")brk.push(w.Word+"："+(t==="UnexpectedBreak"?"这里不该停":"这里该停一下"))})}
+if(fb.Intonation&&fb.Intonation.ErrorTypes&&fb.Intonation.ErrorTypes.indexOf("Monotone")>=0)mono=true;
+if(w.Duration&&w.Word){var d=w.Duration/1e7,pc=d/w.Word.length;if(FW.indexOf(w.Word.toLowerCase())>=0){fn.push(pc);if(w.Word.length<=3&&d>.3)longFn.push(w.Word)}else if(w.Word.length>=4)ct.push(pc)}
+if(e==="Omission"){probs.push({w:w.Word,t:"漏读了"});return}
+(w.Phonemes||[]).forEach(function(p){var pa=p.PronunciationAssessment||{};if(pa.AccuracyScore<60){var nb2=(pa.NBestPhonemes||[])[0],said=nb2&&nb2.Phoneme&&nb2.Phoneme!==p.Phoneme?nb2.Phoneme:null;probs.push({w:w.Word,t:"/"+p.Phoneme+"/ 没读准"+(said?"，听起来像 /"+said+"/":"")+"。"+(PH[p.Phoneme]||"")})}})});
+h+='</div>';
+if(probs.length){h+='<div><b>音素问题（最该练的）：</b></div>';probs.slice(0,4).forEach(function(p){h+='<div>• <b>'+esc(p.w)+'</b> '+esc(p.t)+'</div>'});addNotes(probs.map(function(p){return{w:p.w,s:0}}))}else h+='<div>每个音都过关。</div>';
+h+='<div style="margin-top:10px"><b>重音、语调、节奏：</b></div>';
+var pr=P.ProsodyScore,msg=[];if(pr!=null)msg.push(pr>=80?"重音和语调自然。":pr>=60?"重音和语调一般，重点词要读得更重、更长、音调更高。":"重音和语调偏弱，先把句子里的重点词（动词、名词）读重，其他词读轻。");
+if(mono)msg.push("语调偏平，疑问句和重点词要有音调起伏。");brk.slice(0,2).forEach(function(b){msg.push("停顿："+b)});
+if(fn.length>1&&ct.length>1){var fa=fn.reduce(function(a,b){return a+b},0)/fn.length,ca=ct.reduce(function(a,b){return a+b},0)/ct.length;msg.push(fa/ca>.85?"轻读不够：the、to、of、my 这类词读得和重点词一样长，要又轻又快，只有重点词才拉长。":"轻重读对比正常，功能词有读轻。")}
+if(longFn.length)msg.push("读得太重的短词："+longFn.slice(0,4).join("、"));
+msg.forEach(function(m){h+='<div>• '+esc(m)+'</div>'});
+var L=links(ref);if(L.length)h+='<div style="margin-top:10px"><b>连读建议：</b></div>'+L.map(function(x){return'<div>• '+esc(x)+'</div>'}).join("");
+box.innerHTML=h+'<div class="mut" style="margin-top:6px">点任何一个词可听标准音。</div>';
+box.querySelectorAll(".w").forEach(function(el){el.onclick=function(){say(el.textContent,.8)}})};
+})();
+</script>
