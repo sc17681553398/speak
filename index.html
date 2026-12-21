@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14161a"><title>口语教练</title>
+<meta name="theme-color" content="#14161a"><title>口语教练 v2</title>
 <style>
 :root{--bg:#fff;--fg:#1a1d21;--mut:#6b7280;--card:#f3f4f6;--ac:#2563eb;--g:#16a34a;--y:#ca8a04;--r:#dc2626;--bd:#e5e7eb}
 @media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#eceef1;--mut:#9aa1ab;--card:#1e2127;--ac:#6ea0ff;--g:#4ade80;--y:#facc15;--r:#f87171;--bd:#2b2f36}}
@@ -17,7 +17,7 @@ button.sec{background:var(--bd);color:var(--fg)}button.rec{background:var(--r)}b
 .score{font-size:40px;font-weight:700}.tabs{display:flex;gap:8px}.tabs button{flex:1}
 .hide{display:none}.err{color:var(--r)}
 </style></head><body>
-<h1>口语教练</h1>
+<h1>口语教练 <span class="mut">v2 · 手机识别</span></h1>
 <div class="tabs"><button id="t1">练习</button><button id="t2" class="sec">错题本</button><button id="t3" class="sec">设置</button></div>
 
 <div id="p1">
@@ -26,7 +26,7 @@ button.sec{background:var(--bd);color:var(--fg)}button.rec{background:var(--r)}b
 </div>
 <div id="p2" class="hide"><div id="notes"></div></div>
 <div id="p3" class="hide">
- <div class="card"><b>Azure Speech 密钥</b><p class="mut">只保存在这台手机的浏览器里。</p>
+ <div class="card"><b>Azure 密钥（可选）</b><p class="mut">不填也能用，会用手机自带语音识别。填了会得到逐词、逐音的更准确评分。只保存在这台手机里。</p>
  <input id="key" placeholder="Key" autocomplete="off"><div style="height:8px"></div>
  <input id="region" placeholder="区域，例如 westus" autocomplete="off">
  <div class="row"><button id="save">保存</button><button class="sec" id="test">测试</button></div><p id="smsg" class="mut"></p></div>
@@ -85,7 +85,31 @@ function showNotes(){var n=ls("notes")||{},a=Object.keys(n).map(function(k){retu
  $("notes").querySelectorAll("[data-say]").forEach(function(b){b.onclick=function(){say(b.dataset.say)}});
  $("notes").querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){var n=ls("notes")||{};delete n[b.dataset.del];ls("notes",n);showNotes()}})}
 
+function useAzure(){var k=ls("key"),r=ls("region");return !!(k&&r&&k.length>=30)}
 function say(t,rate){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=rate||0.9;speechSynthesis.speak(u)}catch(e){}}
+
+
+/* ---- no-key mode: phone speech recognition + alignment ---- */
+function nrm(s){return s.toLowerCase().replace(/[^a-z0-9' ]+/g," ").split(/\s+/).filter(Boolean)}
+function align(ref,hyp){var n=ref.length,m=hyp.length,d=[],i,j;for(i=0;i<=n;i++){d[i]=[i];}for(j=1;j<=m;j++)d[0][j]=j;
+ for(i=1;i<=n;i++)for(j=1;j<=m;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(ref[i-1]===hyp[j-1]?0:1));
+ var out=[],a=n,b=m;while(a>0||b>0){if(a>0&&b>0&&d[a][b]===d[a-1][b-1]+(ref[a-1]===hyp[b-1]?0:1)){out.unshift({r:ref[a-1],h:hyp[b-1],ok:ref[a-1]===hyp[b-1]});a--;b--}
+  else if(a>0&&d[a][b]===d[a-1][b]+1){out.unshift({r:ref[a-1],h:null,ok:false});a--}else{b--}}return out}
+function renderSR(heard,ref,conf,box){var R=nrm(ref),H=nrm(heard),al=align(R,H),ok=al.filter(function(x){return x.ok}).length,sc=Math.max(1,Math.round(10*ok/R.length));
+ var h='<div class="score">'+sc+' / 10</div><div class="mut">说对 '+ok+' / '+R.length+' 个词'+(conf>0?' · 识别把握 '+Math.round(conf*100)+'%':'')+'</div><div style="margin:8px 0">',bad=[];
+ al.forEach(function(x){h+='<span class="w '+(x.ok?'g':'r')+'">'+esc(x.r)+'</span>';if(!x.ok)bad.push({w:x.r,s:0,e:x.h?"Mis":"Omission",h:x.h})});
+ h+='</div><div class="mut">机器听到的：'+esc(heard)+'</div>';
+ if(bad.length){h+='<div style="margin-top:8px"><b>最该练的词：</b></div>';bad.slice(0,3).forEach(function(b){h+='<div>• <b>'+esc(b.w)+'</b> '+(b.h?'被听成了 “'+esc(b.h)+'”':'漏掉了')+'</div>'});addNotes(bad)}
+ else h+='<div style="margin-top:8px">全对。再来一遍，试着更快更连贯。</div>';
+ box.innerHTML=h+'<div class="mut" style="margin-top:6px">这是语音识别对比，能查出读错和漏读的词，查不出口音和重音。</div>'}
+function srRun(card,ref,btn){var res=card.querySelector(".res"),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){res.innerHTML='<span class="err">这个浏览器不支持语音识别。请用 iPhone 的 Safari 打开。</span>';return}
+ if(cur&&cur.sr){cur.sr.stop();return}
+ var r=new SR();r.lang="en-US";r.interimResults=false;r.maxAlternatives=1;r.continuous=false;var got=false;cur={sr:r,rec:{state:"x"}};
+ r.onresult=function(e){got=true;var x=e.results[0][0];renderSR(x.transcript,ref,x.confidence,res)};
+ r.onerror=function(e){got=true;res.innerHTML='<span class="err">'+(e.error==="not-allowed"||e.error==="service-not-allowed"?'没有权限：请在 设置 → Safari → 麦克风 允许，并在 设置 → 通用 → 键盘 打开“启用听写”。':e.error==="no-speech"?'没听到声音，再说一次。':'出错：'+esc(e.error))+'</span>'};
+ r.onend=function(){btn.textContent="🎙 录音";btn.classList.remove("rec");cur=null;if(!got)res.innerHTML='<span class="err">没听清，靠近一点再说一次。</span>'};
+ try{r.start();btn.textContent="⏹ 说完了";btn.classList.add("rec");res.textContent="正在听…说完会自动停"}catch(e){res.textContent="启动失败，再点一次。"}}
 
 /* ---- practice UI ---- */
 var cur=null;
@@ -98,6 +122,7 @@ function buildList(){var d=DAYS[$("day").value],h="";
   c.querySelector('[data-a=r]').onclick=function(e){toggle(c,s.en,e.currentTarget)}})}
 async function toggle(card,ref,btn){
  var res=card.querySelector(".res");
+ if(!useAzure())return srRun(card,ref,btn);
  if(cur&&cur.rec.state==="recording"){cur.rec.stop();return}
  var stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){res.innerHTML='<span class="err">不能用麦克风：请在浏览器允许麦克风，并且网址必须是 https。</span>';return}
  var rec=new MediaRecorder(stream),chunks=[];cur={rec:rec};
@@ -115,5 +140,5 @@ $("test").onclick=async function(){$("smsg").textContent="测试中…";var r=ls
  try{var x=await fetch("https://"+r+".api.cognitive.microsoft.com/sts/v1.0/issueToken",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":k}});$("smsg").textContent=x.ok?"密钥可用 ✓":"失败 "+x.status+"（检查密钥和区域）"}catch(e){$("smsg").textContent="连不上："+e.message}};
 DAYS.forEach(function(d,i){var o=document.createElement("option");o.value=i;o.textContent=d.tab+" · "+d.theme;$("day").appendChild(o)});
 $("day").onchange=buildList;$("key").value=ls("key")||"";$("region").value=ls("region")||"";
-if(!ls("key"))tab(3);buildList();
+buildList();
 </script></body></html>
