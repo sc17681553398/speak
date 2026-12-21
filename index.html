@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161a"><title>口语教练</title>
+<style>
+:root{--bg:#fff;--fg:#1a1d21;--mut:#6b7280;--card:#f3f4f6;--ac:#2563eb;--g:#16a34a;--y:#ca8a04;--r:#dc2626;--bd:#e5e7eb}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#eceef1;--mut:#9aa1ab;--card:#1e2127;--ac:#6ea0ff;--g:#4ade80;--y:#facc15;--r:#f87171;--bd:#2b2f36}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+h1{font-size:20px;margin:8px 0}.mut{color:var(--mut);font-size:13px}
+select,input,button{font:inherit}select,input{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.en{font-size:19px;font-weight:600}.zh{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:12px 16px;background:var(--ac);color:#fff;font-weight:600}
+button.sec{background:var(--bd);color:var(--fg)}button.rec{background:var(--r)}button:disabled{opacity:.5}
+.w{display:inline-block;padding:1px 6px;margin:2px;border-radius:6px;font-size:18px;font-weight:600}
+.g{background:color-mix(in srgb,var(--g) 25%,transparent)}.y{background:color-mix(in srgb,var(--y) 30%,transparent)}.r{background:color-mix(in srgb,var(--r) 30%,transparent)}
+.score{font-size:40px;font-weight:700}.tabs{display:flex;gap:8px}.tabs button{flex:1}
+.hide{display:none}.err{color:var(--r)}
+</style></head><body>
+<h1>口语教练</h1>
+<div class="tabs"><button id="t1">练习</button><button id="t2" class="sec">错题本</button><button id="t3" class="sec">设置</button></div>
+
+<div id="p1">
+ <div class="card"><select id="day"></select></div>
+ <div id="list"></div>
+</div>
+<div id="p2" class="hide"><div id="notes"></div></div>
+<div id="p3" class="hide">
+ <div class="card"><b>Azure Speech 密钥</b><p class="mut">只保存在这台手机的浏览器里。</p>
+ <input id="key" placeholder="Key" autocomplete="off"><div style="height:8px"></div>
+ <input id="region" placeholder="区域，例如 westus" autocomplete="off">
+ <div class="row"><button id="save">保存</button><button class="sec" id="test">测试</button></div><p id="smsg" class="mut"></p></div>
+</div>
+
+<script>
+var DAYS=[{"tab":"今天 12/20","theme":"总结日 · 回顾这一周","sents":[{"en":"Looking back, last week went better than I expected.","zh":"回头看，上周比我预想的顺利。"},{"en":"I ran into a problem with my order, so I called customer service.","zh":"我的订单出了问题，所以我打给了客服。"},{"en":"My coworker doesn't know the answer, but she could ask her manager.","zh":"我同事不知道答案，但她可以问问经理。"},{"en":"I didn't get a chance to finish my homework yesterday.","zh":"我昨天没来得及写完作业。"},{"en":"If I had more time, I could practice English every day.","zh":"如果我有更多时间，我就能每天练英语。"}]},{"tab":"一 12/21","theme":"工作邮件和会议","sents":[{"en":"I'm writing to follow up on yesterday's meeting.","zh":"我写信是想跟进昨天的会议。"},{"en":"I sent you the draft last Tuesday, but I didn't hear back.","zh":"我上周二把草稿发给你了，但没收到回复。"},{"en":"Could you please send me the report by Friday?","zh":"你能在周五前把报告发给我吗？"},{"en":"Our manager doesn't like long meetings, so we keep them short.","zh":"我们经理不喜欢开长会，所以我们把会开得很短。"},{"en":"If I had more details, I could give you a better answer.","zh":"如果我有更多细节，我就能给你更好的答复。"}]},{"tab":"二 12/22","theme":"投资和新闻（仅作英语练习，不是投资建议）","sents":[{"en":"Tech stocks fell sharply after the earnings report.","zh":"财报发布后，科技股大幅下跌。"},{"en":"The company raised its forecast last quarter, so the stock went up.","zh":"公司上季度上调了预期，所以股价上涨了。"},{"en":"My broker doesn't charge fees for stock trades.","zh":"我的券商买卖股票不收手续费。"},{"en":"I sold some shares yesterday, but I didn't sell everything.","zh":"我昨天卖了一些股票，但没有全卖。"},{"en":"If I had invested earlier, I could have made more money.","zh":"如果我早点投资，就能赚更多钱了。"}]},{"tab":"三 12/23","theme":"日常办事","sents":[{"en":"I'd like to make an appointment for next Tuesday.","zh":"我想预约下周二。"},{"en":"I was wondering if you could check my order status.","zh":"不知您能否帮我查一下订单状态。"},{"en":"I bought this jacket last week, but it doesn't fit.","zh":"我上周买了这件夹克，但是不合身。"},{"en":"The receipt says I was charged twice for the same item.","zh":"收据显示同一件商品我被收了两次钱。"},{"en":"If I had the receipt, I could return it today.","zh":"如果我有收据，今天就能退货。"}]},{"tab":"四 12/24","theme":"闲聊（平安夜）","sents":[{"en":"How was your weekend? Did you do anything fun?","zh":"你周末过得怎么样？做了什么好玩的事吗？"},{"en":"We went hiking on Saturday, and it was beautiful.","zh":"我们周六去徒步了，风景很美。"},{"en":"My sister doesn't live in California anymore.","zh":"我姐姐已经不住在加州了。"},{"en":"I was too tired to cook, so we ordered pizza.","zh":"我累得不想做饭，所以我们点了披萨。"},{"en":"If I had more free time, I could travel more.","zh":"如果我有更多空闲时间，我就能多去旅行。"}]},{"tab":"五 12/25","theme":"打电话","sents":[{"en":"Hi, I'm calling about my appointment on Monday.","zh":"你好，我打电话是关于我周一的预约。"},{"en":"Sorry, I didn't catch your last name. Could you spell it?","zh":"抱歉，我没听清你的姓。能拼一下吗？"},{"en":"The agent doesn't have my information in the system.","zh":"客服人员在系统里没有我的信息。"},{"en":"I called yesterday, but nobody called me back.","zh":"我昨天打过电话，但没人回我。"},{"en":"If you could send me a confirmation email, that would be great.","zh":"如果你能发一封确认邮件给我，那就太好了。"}]},{"tab":"六 12/26","theme":"Boss 战 · 压力场景","sents":[{"en":"In my previous job, I managed a project from start to finish.","zh":"在上一份工作中，我从头到尾负责过一个项目。"},{"en":"I didn't receive the package, and the tracking number doesn't work.","zh":"我没收到包裹，而且快递单号查不到。"},{"en":"If I had known about the fee, I wouldn't have signed up.","zh":"如果我早知道有这笔费用，我就不会注册了。"},{"en":"I'd appreciate it if you could look into this today.","zh":"如果您今天能调查一下这件事，我会很感激。"},{"en":"I made a mistake, but I learned from it and fixed it quickly.","zh":"我犯了个错，但我从中学到了东西，并且很快改正了。"}]},{"tab":"日 12/27","theme":"总结日 · 第一周复盘","sents":[{"en":"The most important thing I learned this week is to speak first.","zh":"这周我学到最重要的是先开口。"},{"en":"I used to be nervous on the phone, but now I feel more comfortable.","zh":"我以前打电话会紧张，但现在更自在了。"},{"en":"I'm getting better at using the past tense.","zh":"我越来越会用过去时了。"},{"en":"My coworker doesn't speak Chinese, so I practice English at work.","zh":"我同事不会说中文，所以我在工作中练习英语。"},{"en":"If I had started earlier, I could speak even more fluently.","zh":"如果我早点开始，我现在能说得更流利。"}]}];
+function $(i){return document.getElementById(i)}
+function ls(k,v){try{if(v===undefined){return JSON.parse(localStorage.getItem(k))}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+/* ---- audio: record -> 16 kHz mono WAV ---- */
+function floatTo16(f){var b=new ArrayBuffer(f.length*2),v=new DataView(b);for(var i=0;i<f.length;i++){var s=Math.max(-1,Math.min(1,f[i]));v.setInt16(i*2,s<0?s*32768:s*32767,true)}return b}
+function wavFrom(f,rate){var pcm=floatTo16(f),b=new ArrayBuffer(44+pcm.byteLength),v=new DataView(b);
+ function S(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}
+ S(0,"RIFF");v.setUint32(4,36+pcm.byteLength,true);S(8,"WAVE");S(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);S(36,"data");v.setUint32(40,pcm.byteLength,true);
+ new Uint8Array(b,44).set(new Uint8Array(pcm));return new Blob([b],{type:"audio/wav"})}
+async function toWav(blob){
+ var AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
+ var buf=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close&&ctx.close();
+ var n=Math.ceil(buf.duration*16000),off=new OfflineAudioContext(1,n,16000),src=off.createBufferSource();
+ src.buffer=buf;src.connect(off.destination);src.start();var out=await off.startRendering();
+ return wavFrom(out.getChannelData(0),16000)}
+
+/* ---- Azure pronunciation assessment ---- */
+async function assess(wav,ref){
+ var key=ls("key"),reg=ls("region");if(!key||!reg)throw new Error("先去“设置”填 Azure 密钥和区域。");
+ var pa=btoa(JSON.stringify({ReferenceText:ref,GradingSystem:"HundredMark",Granularity:"Phoneme",Dimension:"Comprehensive",EnableMiscue:true,EnableProsodyAssessment:true}));
+ var r=await fetch("https://"+reg.trim()+".stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed",
+  {method:"POST",headers:{"Ocp-Apim-Subscription-Key":key.trim(),"Content-Type":"audio/wav; codecs=audio/pcm; samplerate=16000","Accept":"application/json","Pronunciation-Assessment":pa},body:wav});
+ if(r.status==401||r.status==403)throw new Error("密钥或区域不对（"+r.status+"）。");
+ if(!r.ok)throw new Error("服务出错 "+r.status);
+ var j=await r.json();if(j.RecognitionStatus!=="Success")throw new Error("没听清（"+j.RecognitionStatus+"）。靠近一点再说一次。");
+ return j.NBest[0]}
+
+function cls(s){return s>=80?"g":s>=60?"y":"r"}
+function render(nb,box,ref){
+ var P=nb.PronunciationAssessment||{},sc=Math.max(1,Math.round((P.PronScore||0)/10));
+ var h='<div class="score">'+sc+' / 10</div><div class="mut">准确 '+Math.round(P.AccuracyScore)+' · 流利 '+Math.round(P.FluencyScore)+' · 完整 '+Math.round(P.CompletenessScore)+(P.ProsodyScore!=null?' · 语调 '+Math.round(P.ProsodyScore):'')+'</div><div style="margin:8px 0">';
+ var bad=[];
+ (nb.Words||[]).forEach(function(w){var a=w.PronunciationAssessment||{},s=a.AccuracyScore,e=a.ErrorType;
+  var c=e==="Omission"?"r":e==="Insertion"?"y":cls(s);h+='<span class="w '+c+'">'+esc(w.Word)+'</span>';
+  if(e==="Omission"||s<60)bad.push({w:w.Word,s:s,e:e,ph:(w.Phonemes||[]).filter(function(p){return p.PronunciationAssessment.AccuracyScore<60}).map(function(p){return p.Phoneme})})});
+ h+='</div>';
+ if(bad.length){h+='<div><b>最该练的词：</b></div>';bad.slice(0,3).forEach(function(b){h+='<div>• <b>'+esc(b.w)+'</b> '+(b.e==="Omission"?'（漏读了）':'得分 '+Math.round(b.s))+(b.ph.length?'，问题音：/'+esc(b.ph.join("/ /"))+'/':'')+'</div>'});addNotes(bad)}
+ else h+='<div>每个词都过关。再来一遍，试着更快、更连贯。</div>';
+ box.innerHTML=h}
+
+/* ---- notebook ---- */
+function addNotes(bad){var n=ls("notes")||{};var t=Date.now();bad.forEach(function(b){var k=b.w.toLowerCase().replace(/[^a-z']/g,"");if(k)n[k]={w:k,s:Math.round(b.s||0),t:t,c:(n[k]?n[k].c:0)+1}});ls("notes",n)}
+function showNotes(){var n=ls("notes")||{},a=Object.keys(n).map(function(k){return n[k]}).sort(function(x,y){return y.c-x.c}),h="";
+ if(!a.length)h='<div class="card mut">还没有错词。练习后，没读好的词会自动进来。</div>';
+ a.forEach(function(x){h+='<div class="card"><b style="font-size:20px">'+esc(x.w)+'</b> <span class="mut">错过 '+x.c+' 次</span><div class="row"><button class="sec" data-say="'+esc(x.w)+'">听标准音</button><button class="sec" data-del="'+esc(x.w)+'">已掌握</button></div></div>'});
+ $("notes").innerHTML=h;
+ $("notes").querySelectorAll("[data-say]").forEach(function(b){b.onclick=function(){say(b.dataset.say)}});
+ $("notes").querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){var n=ls("notes")||{};delete n[b.dataset.del];ls("notes",n);showNotes()}})}
+
+function say(t,rate){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=rate||0.9;speechSynthesis.speak(u)}catch(e){}}
+
+/* ---- practice UI ---- */
+var cur=null;
+function buildList(){var d=DAYS[$("day").value],h="";
+ d.sents.forEach(function(s,i){h+='<div class="card" data-i="'+i+'"><div class="en">'+esc(s.en)+'</div><div class="zh">'+esc(s.zh)+'</div><div class="row"><button class="sec" data-a="n">听</button><button class="sec" data-a="s">慢速</button><button data-a="r" class="rec0">🎙 录音</button><button class="sec hide" data-a="p">回放我的</button></div><div class="res" style="margin-top:10px"></div></div>'});
+ $("list").innerHTML=h;
+ $("list").querySelectorAll(".card").forEach(function(c){var s=d.sents[c.dataset.i];
+  c.querySelector('[data-a=n]').onclick=function(){say(s.en,.95)};
+  c.querySelector('[data-a=s]').onclick=function(){say(s.en,.65)};
+  c.querySelector('[data-a=r]').onclick=function(e){toggle(c,s.en,e.currentTarget)}})}
+async function toggle(card,ref,btn){
+ var res=card.querySelector(".res");
+ if(cur&&cur.rec.state==="recording"){cur.rec.stop();return}
+ var stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){res.innerHTML='<span class="err">不能用麦克风：请在浏览器允许麦克风，并且网址必须是 https。</span>';return}
+ var rec=new MediaRecorder(stream),chunks=[];cur={rec:rec};
+ rec.ondataavailable=function(e){chunks.push(e.data)};
+ rec.onstop=async function(){stream.getTracks().forEach(function(t){t.stop()});btn.textContent="🎙 录音";btn.classList.remove("rec");res.textContent="评分中…";
+  try{var raw=new Blob(chunks,{type:rec.mimeType||"audio/mp4"}),wav=await toWav(raw);
+   var pb=card.querySelector('[data-a=p]');pb.classList.remove("hide");var url=URL.createObjectURL(raw);pb.onclick=function(){new Audio(url).play()};
+   render(await assess(wav,ref),res,ref)}catch(e){res.innerHTML='<span class="err">'+esc(e.message||e)+'</span>'}cur=null};
+ rec.start();btn.textContent="⏹ 说完了";btn.classList.add("rec");res.textContent="正在录音…"}
+
+function tab(n){["1","2","3"].forEach(function(k){$("p"+k).classList.toggle("hide",k!=n);$("t"+k).classList.toggle("sec",k!=n)});if(n==2)showNotes()}
+$("t1").onclick=function(){tab(1)};$("t2").onclick=function(){tab(2)};$("t3").onclick=function(){tab(3)};
+$("save").onclick=function(){ls("key",$("key").value.trim());ls("region",$("region").value.trim());$("smsg").textContent="已保存。"};
+$("test").onclick=async function(){$("smsg").textContent="测试中…";var r=ls("region"),k=ls("key");if(!r||!k){$("smsg").textContent="先保存密钥和区域。";return}
+ try{var x=await fetch("https://"+r+".api.cognitive.microsoft.com/sts/v1.0/issueToken",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":k}});$("smsg").textContent=x.ok?"密钥可用 ✓":"失败 "+x.status+"（检查密钥和区域）"}catch(e){$("smsg").textContent="连不上："+e.message}};
+DAYS.forEach(function(d,i){var o=document.createElement("option");o.value=i;o.textContent=d.tab+" · "+d.theme;$("day").appendChild(o)});
+$("day").onchange=buildList;$("key").value=ls("key")||"";$("region").value=ls("region")||"";
+if(!ls("key"))tab(3);buildList();
+</script></body></html>
